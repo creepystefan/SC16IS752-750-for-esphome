@@ -65,17 +65,17 @@ void Sc16isRegisterSPI::write_fifo(uint8_t *data, size_t length) {
 }
 
 void Sc16isComponentSPI::setup() {
-  ESP_LOGI(TAG, "Initializing SPI for SC16IS chip...");
+  ESP_LOGI(TAG, "Initializing SPI for %s chip...", this->get_name());
   this->spi_setup();
 
-  ESP_LOGI(TAG, "Resetting SC16IS chip...");
+  ESP_LOGI(TAG, "Resetting %s chip...", this->get_name());
   // Software-Reset auslösen (Bit 3 in IOCONTROL setzen)
   this->reg(reg::iocontrol, 0) = iocontrol::reset;
 
   // Kurze Pause, damit der interne Oszillator und die Register sauber starten
   delay(3);
 
-  ESP_LOGI(TAG, "Setting up SC16IS752 SPI...");
+  ESP_LOGI(TAG, "Setting up %s SPI...", this->get_name());
   for (auto *child : this->children_) {
     child->setup_channel();
   }
