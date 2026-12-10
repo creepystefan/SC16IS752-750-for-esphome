@@ -24,7 +24,7 @@ i2c:
 
 sc16is752_i2c:
   - id: sc16_i2c_hub
-    address: 0x48
+    address: 0x48     #Optional, default: 0x48
     crystal: 14745600 #Optional, default: 14745600
     uart:
       - id: uart_i2c_0
