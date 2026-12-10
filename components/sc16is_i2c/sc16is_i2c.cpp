@@ -20,7 +20,7 @@ uint8_t Sc16isRegisterI2C::read_reg() const {
 
   // Nutzt automatisch i2c_comp->address_
   if (!i2c_comp->read_byte(subaddr, &value)) {
-    ESP_LOGE(TAG, "failed to read register 0x%02X (Kanal %u) an I2C-Adresse 0x%02X",
+    ESP_LOGE(TAG, "failed to read register 0x%02X (Channel %u) an I2C-Address 0x%02X",
              this->register_, this->channel_, i2c_comp->get_i2c_address());
     return 0;
   }
@@ -37,7 +37,7 @@ void Sc16isRegisterI2C::read_fifo(uint8_t *data, size_t length) const {
 
   // Liest 'length' Bytes am Stück aus dem FIFO-Register (0x00)
   if (!i2c_comp->read_bytes(subaddr, data, length)) {
-    ESP_LOGE(TAG, "Fehler beim Lesen von %zu Bytes aus FIFO (Kanal %u) an I2C-Adresse 0x%02X",
+    ESP_LOGE(TAG, "failed to read %zu Bytes of FIFO (Channel %u) an I2C-Address 0x%02X",
              length, this->channel_, i2c_comp->get_i2c_address());
   }
 }
@@ -62,14 +62,14 @@ void Sc16isRegisterI2C::write_fifo(uint8_t *data, size_t length) {
 
   // Schreibt 'length' Bytes am Stück in das FIFO-Register (0x00)
   if (!i2c_comp->write_bytes(subaddr, data, length)) {
-    ESP_LOGE(TAG, "Fehler beim Schreiben von %zu Bytes in FIFO (Kanal %u) an I2C-Adresse 0x%02X",
+    ESP_LOGE(TAG, "failed to write %zu Bytes on FIFO (Channel %u) an I2C-Address 0x%02X",
              length, this->channel_, i2c_comp->get_i2c_address());
   }
 }
 
 
 void Sc16isComponentI2C::setup() {
-   ESP_LOGI(TAG, "Resetting SC16IS chip...");
+   ESP_LOGI(TAG, "Resetting %s chip...", this->get_name());
   
   // Software-Reset auslösen (Bit 3 in IOCONTROL setzen).
   // Das Bit setzt sich im Chip automatisch wieder auf 0 zurück.
@@ -78,7 +78,7 @@ void Sc16isComponentI2C::setup() {
   // Kurze Pause (1-2 ms), damit der interne Oszillator und die Register sauber starten.
   delay(3);
 
-  ESP_LOGI(TAG, "Setting up SC16IS752 I2C (Adresse: 0x%02X)...", this->address_);
+  ESP_LOGI(TAG, "Setting up %s I2C (Adresse: 0x%02X)...",this->get_name(), this->address_);
   for (auto *child : this->children_) {
     child->setup_channel();
   }
