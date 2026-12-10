@@ -1,11 +1,17 @@
 # SC16IS752-750-for-esphome
-- only UART at moment
+- only UART at moment, no GPIO´s 
 - nearly the same as Weikai Component
 ```yaml
 external_components:
   - source: github://creepystefan/SC16IS752-750-for-esphome
     refresh: 0s
 ```
+- 750
+```yaml
+use only one of the 2 UARTs
+use channel: 0  # ONLY
+```
+
 - I2C
 ```yaml
 i2c:
