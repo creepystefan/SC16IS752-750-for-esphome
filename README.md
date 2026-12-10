@@ -14,6 +14,21 @@ i2c:
   scan: true
   id: bus_i2c
   frequency: 800kHz
+
+sc16is752_i2c:
+  - id: sc16_i2c_hub
+    address: 0x48
+    crystal: 14745600
+    uart:
+      - id: uart_i2c_0
+        channel: 0
+        baud_rate: 9600
+        data_bits: 8
+        stop_bits: 1
+        parity: NONE
+      - id: uart_i2c_1
+        channel: 1
+        baud_rate: 115200
 ```
 
 - SPI
