@@ -1,6 +1,6 @@
 # SC16IS752-750-for-esphome
 - only UART at moment
-  nearly the same as Weikai Component
+- nearly the same as Weikai Component
 ```yaml
 external_components:
   - source: github://creepystefan/SC16IS752-750-for-esphome
