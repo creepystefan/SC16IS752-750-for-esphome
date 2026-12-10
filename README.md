@@ -30,9 +30,9 @@ sc16is752_i2c:
       - id: uart_i2c_0
         channel: 0
         baud_rate: 9600
-        data_bits: 8
-        stop_bits: 1
-        parity: NONE
+        data_bits: 8   # 5,6,7,8 ; default:8
+        stop_bits: 1   # 1,2   ; at data_bits 5 and stop_bits:2 -> stop_bits are 1,5
+        parity: NONE   # NONE, EVEN, ODD
       - id: uart_i2c_1
         channel: 1
         baud_rate: 115200
