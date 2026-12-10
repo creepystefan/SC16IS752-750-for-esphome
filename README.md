@@ -8,8 +8,9 @@ external_components:
 ```
 - 750
 ```yaml
-use only one of the 2 UARTs
-use channel: 0  # ONLY
+sc16is750_i2c: #WITHOUT channel: option, allways 0
+sc16is750_spi: #WITHOUT channel: option, allways 0
+
 ```
 
 - I2C
