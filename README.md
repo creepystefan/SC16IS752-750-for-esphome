@@ -61,3 +61,24 @@ sc16is752_spi:
         channel: 1
         baud_rate: 115200
 ```
+EFCR RS485 9 Bit Mode
+
+```yaml
+sc16is752_spi:
+  - id: sc16_spi_hub
+    cs_pin: GPIO5
+    crystal: 14745600
+    uart:
+      - id: uart_spi_0
+        channel: 0
+        baud_rate: 9600
+        efcr_mode: true        
+        
+# in Action 
+- uart.write:
+    id: mein_sc16is_uart
+    data: [0x01, 0x03, 0x00, 0x55]
+
+#0x01, 0x03 : address 0x03
+#0x00, 0x55 : data 0x55
+```
