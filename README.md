@@ -4,8 +4,8 @@
 - EFCR Mode, RS485 9-bit Data Mode
 - ONLY Auto Direction
 # not implemented
-- Modem Mode 
-- IRQ (too slow), ESP32 direct is faster
+- Modem Mode (too slow), ESP32 direct is faster
+- IRQ 
 
 - ![entity](picture/sc16is752pinout.jpg "entity")
 ```yaml
