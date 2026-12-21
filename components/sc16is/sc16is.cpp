@@ -28,9 +28,7 @@ Sc16isRegister &Sc16isRegister::operator|=(uint8_t value) {
 
 
 void Sc16isComponent::loop() {
-//    for (auto *child : this->children_) {
-//    child->xfer_fifo_to_buffer_();
-//  }
+
 }
 
 
@@ -61,15 +59,58 @@ void Sc16isChannel::setup_channel() {
     this->parent_->mark_failed();
     return;
   }
-   this->receive_buffer_.clear();
-   this->set_line_param_();
-   this->set_baudrate_();
-   this->reset_fifo_();
-   
+  this->receive_buffer_.clear();
+  this->current_tx_bit9_ = false;
+  this->set_line_param_();
+  this->set_baudrate_();
+  this->set_efcr_();
+  this->reset_fifo_();
+}
+
+
+void Sc16isChannel::set_9bit_tx_bit_(bool bit9) {
+  if (this->current_tx_bit9_ == bit9) {
+    return;
+  }
+    // Warten, bis TX-FIFO und Shift-Register komplett leer sind (TEMT)
+  uint32_t start_time = millis();
+  while ((this->reg(reg::lsr) & lsr::tx_empty) == 0) {
+    if (millis() - start_time > 100) {
+      ESP_LOGW(TAG, "Channel %u: TX empty timeout before switching 9th bit", this->channel_);
+      break;
+    }
+    delay(1);
   }
 
+  uint8_t lcr_val = this->reg(reg::lcr);
+  lcr_val &= ~(lcr::parity_en | lcr::parity_even | lcr::parity_force);
+
+  if (bit9) {
+    // 9. Bit = 1 (Forced 1 -> parity_en + parity_force, parity_even = 0)
+    lcr_val |= (lcr::parity_en | lcr::parity_force);
+  } else {
+    // 9. Bit = 0 (Forced 0 -> parity_en + parity_even + parity_force)
+    lcr_val |= (lcr::parity_en | lcr::parity_even | lcr::parity_force);
+  }
+
+  this->reg(reg::lcr) = lcr_val;
+  this->current_tx_bit9_ = bit9;
+}
+
 void Sc16isChannel::dump_channel() {
-   ESP_LOGCONFIG(TAG,
+   if (this->efcr_mode_) {
+    ESP_LOGCONFIG(TAG,
+                "  UART %s (Channel %u):\n"
+                "    Baud rate: %" PRIu32 " Bd\n"
+                "    Data bits: %u\n"
+                "    Stop bits: %u\n"
+                "    Parity: %s\n"
+                "    EFCR - RS485 9 bit Mode: True",
+                this->get_channel_name(), this->channel_, this->baud_rate_, this->data_bits_, this->stop_bits_,
+                LOG_STR_ARG(uart::parity_to_str(this->parity_)));
+  } else {
+      
+    ESP_LOGCONFIG(TAG,
                 "  UART %s (Channel %u):\n"
                 "    Baud rate: %" PRIu32 " Bd\n"
                 "    Data bits: %u\n"
@@ -77,6 +118,7 @@ void Sc16isChannel::dump_channel() {
                 "    Parity: %s",
                 this->get_channel_name(), this->channel_, this->baud_rate_, this->data_bits_, this->stop_bits_,
                 LOG_STR_ARG(uart::parity_to_str(this->parity_)));
+    } 
  }
 
 void Sc16isChannel::reset_fifo_() {
@@ -88,6 +130,23 @@ void Sc16isChannel::reset_fifo_() {
 
   ESP_LOGD(TAG, "Channel %u: RX/TX FIFOs enabled and reset", this->channel_);
 }
+
+void Sc16isChannel::set_efcr_() {
+  uint8_t efcr_val = this->reg(reg::efcr);
+  if (this->efcr_mode_) {
+    efcr_val |= efcr::mode_9bit;
+    this->reg(reg::efcr) = efcr_val;
+
+    // Parität auf Forced 0 setzen, damit LSR[2] (Parity Error) == 1 das 9. Bit (1) anzeigt
+    uint8_t lcr_val = this->reg(reg::lcr);
+    lcr_val |= (lcr::parity_en | lcr::parity_even | lcr::parity_force);
+    this->reg(reg::lcr) = lcr_val;
+  } else {
+    efcr_val &= ~efcr::mode_9bit;
+    this->reg(reg::efcr) = efcr_val;
+  }
+}
+
 
 void Sc16isChannel::set_line_param_() {
    uint8_t lcr_val = 0;
@@ -159,8 +218,6 @@ void Sc16isChannel::set_baudrate_() {
   this->reg(reg::dlh) = dlh;
 
   this->reg(reg::lcr) = current_lcr & ~lcr::div_latch;
-
-  
 }
 
 
@@ -221,14 +278,20 @@ bool Sc16isChannel::peek_byte(uint8_t *buffer) {
 }
 
 size_t Sc16isChannel::available() {
-    
-  if (this->receive_buffer_.size() < RING_BUFFER_SIZE) {
+  size_t min_free = this->efcr_mode_ ? 2 : 1;
+  if ((RING_BUFFER_SIZE - this->receive_buffer_.size()) >= min_free) {
     this->xfer_fifo_to_buffer_();
   }
   return this->receive_buffer_.size();
 }
 
+
 bool Sc16isChannel::read_array(uint8_t *buffer, size_t length) {
+  if (this->efcr_mode_ && (length % 2 != 0)) {
+    ESP_LOGW(TAG, "Channel %u: 9-bit read_array expects even byte length (Big-Endian 16-bit words), got %zu",
+             this->channel_, length);
+  }
+
   if (this->available() < length) {
     return false;
   }
@@ -239,12 +302,46 @@ bool Sc16isChannel::read_array(uint8_t *buffer, size_t length) {
   return true;
 }
 
+
 void Sc16isChannel::write_array(const uint8_t *buffer, size_t length) {
+  // --- 9-BIT MODUS (Big-Endian: [High-Byte (Bit 9), Low-Byte (Daten)]) ---
+  if (this->efcr_mode_) {
+    if (length % 2 != 0) {
+      ESP_LOGW(TAG, "Channel %u: 9-bit write_array requires even byte length (Big-Endian 16-bit words), got %zu",
+               this->channel_, length);
+    }
+
+    size_t word_count = length / 2;
+    for (size_t i = 0; i < word_count; i++) {
+      uint8_t high_byte = buffer[i * 2];      // MSB: enthält Bit 8 (9. Bit)
+      uint8_t low_byte  = buffer[i * 2 + 1];  // LSB: 8-Bit Nutzdaten
+
+      bool bit9 = (high_byte & 0x01) != 0;
+      this->set_9bit_tx_bit_(bit9);
+
+      // Einzelnes Datenbyte in den TX-FIFO schreiben
+      uint32_t start_time = millis();
+      while (this->reg(reg::txlvl) == 0) {
+        if (millis() - start_time > 100) {
+          ESP_LOGW(TAG, "Channel %u: TX FIFO timeout while writing 9-bit byte", this->channel_);
+          return;
+        }
+        delay(1);
+      }
+      this->reg(reg::thr).write_fifo(&low_byte, 1);
+    }
+    // Nach dem Senden wieder auf Forced 0 zurückstellen, damit Empfangen (LSR[2]) korrekt funktioniert
+    if (this->current_tx_bit9_) {
+      this->set_9bit_tx_bit_(false);
+    }
+    return;
+  }
+
+  // --- STANDARD 8-BIT MODUS ---
   size_t offset = 0;
   uint32_t start_time = millis();
 
   while (offset < length) {
-    // Freie Plätze im TX-FIFO abfragen
     uint8_t free_space = this->reg(reg::txlvl);
     if (free_space > 0) {
       size_t chunk = std::min<size_t>(free_space, length - offset);
@@ -252,7 +349,6 @@ void Sc16isChannel::write_array(const uint8_t *buffer, size_t length) {
       offset += chunk;
       start_time = millis();
     } else {
-      // Timeout-Schutz (100 ms), falls der TX-FIFO blockiert
       if (millis() - start_time > 100) {
         ESP_LOGW(TAG, "Channel %u: TX FIFO timeout while writing", this->channel_);
         break;
@@ -261,6 +357,7 @@ void Sc16isChannel::write_array(const uint8_t *buffer, size_t length) {
     }
   }
 }
+
 
 uart::UARTFlushResult Sc16isChannel::flush() {
   uint32_t start_time = millis();
@@ -280,6 +377,31 @@ size_t Sc16isChannel::xfer_fifo_to_buffer_() {
   if (rx_count == 0) {
     return 0;
   }
+
+  // --- 9-BIT MODUS (Big-Endian: [High-Byte (Bit 9), Low-Byte (Daten)]) ---
+  if (this->efcr_mode_) {
+    size_t free_bytes = RING_BUFFER_SIZE - this->receive_buffer_.size();
+    size_t max_words = free_bytes / 2;  // Jedes 9-Bit-Wort benötigt 2 Bytes im Ringpuffer
+    size_t to_read = std::min(rx_count, max_words);
+
+    size_t bytes_pushed = 0;
+    for (size_t i = 0; i < to_read; i++) {
+      // 1. LSR zuerst lesen (gilt für das aktuelle Top-Byte im FIFO)
+      uint8_t lsr_val = this->reg(reg::lsr);
+      // 2. Datenbyte aus RHR lesen (rückt das FIFO um 1 weiter)
+      uint8_t data_byte = this->reg(reg::rhr);
+
+      // High-Byte (MSB): 0x01 bei 9. Bit = 1 (Parity Error in Forced-0), sonst 0x00
+      uint8_t high_byte = (lsr_val & lsr::parity_err) ? 0x01 : 0x00;
+
+      this->receive_buffer_.push(high_byte);
+      this->receive_buffer_.push(data_byte);
+      bytes_pushed += 2;
+    }
+    return bytes_pushed;
+  }
+
+  // --- STANDARD 8-BIT MODUS ---
   size_t free_ring = RING_BUFFER_SIZE - this->receive_buffer_.size();
   size_t to_read = std::min(rx_count, free_ring);
   if (to_read == 0) {
