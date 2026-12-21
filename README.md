@@ -1,5 +1,4 @@
 # SC16IS752-750-for-esphome
-- only UART at moment, no GPIO´s 
 - nearly the same as Weikai Component
 - EFCR Mode, RS485 9-bit Data Mode
 - ![entity](picture/sc16is752pinout.jpg "entity")
@@ -14,7 +13,26 @@ sc16is750_i2c: #WITHOUT channel: option, allways 0
 sc16is750_spi: #WITHOUT channel: option, allways 0
 
 ```
+- Pin Mode
+```yaml
+binary_sensor:
+  - platform: gpio
+    name: "SC16IS Input 0"
+    pin:
+      sc16is752_spi: sc16is_spi_hub #or sc16is752_i2c
+      number: 0
+      mode:
+        input: true
 
+switch:
+  - platform: gpio
+    name: "SC16IS SPI Output 1"
+    pin:
+      sc16is752_spi: sc16is_spi_hub #or sc16is752_i2c
+      number: 1
+      mode:
+        output: true
+```
 - I2C
 ```yaml
 i2c:
