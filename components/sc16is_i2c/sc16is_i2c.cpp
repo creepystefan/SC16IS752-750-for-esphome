@@ -69,16 +69,17 @@ void Sc16isRegisterI2C::write_fifo(uint8_t *data, size_t length) {
 
 
 void Sc16isComponentI2C::setup() {
-   ESP_LOGI(TAG, "Resetting %s chip...", this->get_name());
-  
-  // Software-Reset auslösen (Bit 3 in IOCONTROL setzen).
-  // Das Bit setzt sich im Chip automatisch wieder auf 0 zurück.
+  ESP_LOGI(TAG, "Resetting %s chip...", this->get_name());
+
   this->reg(reg::iocontrol, 0) = iocontrol::reset;
-  
-  // Kurze Pause (1-2 ms), damit der interne Oszillator und die Register sauber starten.
   delay(3);
 
-  ESP_LOGI(TAG, "Setting up %s I2C (Adresse: 0x%02X)...",this->get_name(), this->address_);
+  // Cache-Variablen nach Reset auf Default-Werte des Chips setzen
+  this->pin_config_ = 0x00;
+  this->output_state_ = 0x00;
+  this->input_state_ = this->reg(reg::iostate, 0);
+
+  ESP_LOGI(TAG, "Setting up %s I2C (Adresse: 0x%02X)...", this->get_name(), this->address_);
   for (auto *child : this->children_) {
     child->setup_channel();
   }
