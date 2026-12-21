@@ -69,14 +69,14 @@ sc16is752_spi:
     cs_pin: GPIO5
     crystal: 14745600
     uart:
-      - id: uart_spi_0
+      - id: uart_spi_0_efcr
         channel: 0
         baud_rate: 9600
         efcr_mode: true        
         
 # in Action 
 - uart.write:
-    id: mein_sc16is_uart
+    id: uart_spi_0_efcr
     data: [0x01, 0x03, 0x00, 0x55]
 
 #0x01, 0x03 : address 0x03
