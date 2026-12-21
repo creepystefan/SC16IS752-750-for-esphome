@@ -75,6 +75,11 @@ void Sc16isComponentSPI::setup() {
   // Kurze Pause, damit der interne Oszillator und die Register sauber starten
   delay(3);
 
+  // GPIO-Cache nach Hardware-Reset synchronisieren (alle Pins sind nach Reset Inputs)
+  this->pin_config_ = 0x00;
+  this->output_state_ = 0x00;
+  this->input_state_ = this->reg(reg::iostate, 0);
+
   ESP_LOGI(TAG, "Setting up %s SPI...", this->get_name());
   for (auto *child : this->children_) {
     child->setup_channel();
