@@ -13,7 +13,7 @@ sc16is750_i2c: #WITHOUT channel: option, allways 0
 sc16is750_spi: #WITHOUT channel: option, allways 0
 
 ```
-- Pin Mode
+- Pin Mode GPIO`s 0 - 7
 ```yaml
 binary_sensor:
   - platform: gpio
