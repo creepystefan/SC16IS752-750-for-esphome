@@ -4,8 +4,8 @@
 - EFCR Mode, RS485 9-bit Data Mode
 - ONLY Auto Direction
 # not implemented
-- Modem Mode not implemented
-- IRQ not implemented
+- Modem Mode 
+- IRQ
 
 - ![entity](picture/sc16is752pinout.jpg "entity")
 ```yaml
