@@ -1,6 +1,9 @@
 # SC16IS752-750-for-esphome
 - nearly the same as Weikai Component
 - EFCR Mode, RS485 9-bit Data Mode
+- Modem Mode not implemented
+- IRQ not implemented
+- ONLY Auto Direction 
 - ![entity](picture/sc16is752pinout.jpg "entity")
 ```yaml
 external_components:
