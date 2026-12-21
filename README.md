@@ -5,7 +5,7 @@
 - ONLY Auto Direction
 # not implemented
 - Modem Mode 
-- IRQ
+- IRQ (too slow), ESP32 direct is faster
 
 - ![entity](picture/sc16is752pinout.jpg "entity")
 ```yaml
