@@ -18,7 +18,8 @@ constexpr size_t XFER_MAX_SIZE = 128;
 
 constexpr size_t FIFO_SIZE = 64;
 
-constexpr size_t RING_BUFFER_SIZE = FIFO_SIZE;
+//constexpr size_t RING_BUFFER_SIZE = FIFO_SIZE;
+constexpr size_t RING_BUFFER_SIZE = FIFO_SIZE * 2;  // Platz für 64 9-Bit-Wörter (je 2 Bytes)
 
 const LogString *reg_to_str(int reg, bool page1);
 
@@ -136,6 +137,9 @@ class Sc16isChannel final : public uart::UARTComponent {
 
   const char *get_channel_name() { return this->name_.c_str(); }
 
+  void set_efcr_mode(bool efcr_mode) { this->efcr_mode_ = efcr_mode; }
+  bool is_efcr_mode() const { return this->efcr_mode_; }
+
   void setup_channel();
 
   void dump_channel();
@@ -170,6 +174,12 @@ class Sc16isChannel final : public uart::UARTComponent {
   void set_line_param_();
 
   void set_baudrate_();
+
+  void set_efcr_();
+  bool efcr_mode_{false};
+  
+  void set_9bit_tx_bit_(bool bit9);
+  bool current_tx_bit9_{false};
 
   size_t rx_in_fifo_();
 
