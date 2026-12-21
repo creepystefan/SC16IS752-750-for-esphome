@@ -2,6 +2,7 @@
 - only UART at moment, no GPIO´s 
 - nearly the same as Weikai Component
 - EFCR Mode, RS485 9-bit Data Mode
+ ![entity](picture/sc16is752pinout.jpg "entity")
 ```yaml
 external_components:
   - source: github://creepystefan/SC16IS752-750-for-esphome
