@@ -28,20 +28,47 @@ Sc16isRegister &Sc16isRegister::operator|=(uint8_t value) {
 
 
 void Sc16isComponent::loop() {
+    // Eingangs-Zustände einmal pro Loop-Durchlauf pollen (reduziert I2C-Traffic)
+  // Nur lesen, wenn mindestens ein Pin als Input (Bit = 0 in pin_config_) genutzt wird
+  if (this->pin_config_ != 0xFF) {
+    this->input_state_ = this->reg(reg::iostate, 0);
+  }
 
 }
-
-
 
 
 bool Sc16isComponent::read_pin_val_(uint8_t pin) {
-  return 0;
+    uint8_t mask = 1 << pin;
+  // Bei Output-Pins den gepufferten Ausgangszustand zurückgeben, bei Inputs den aktuellen Wert lesen
+  if (this->pin_config_ & mask) {
+    return (this->output_state_ & mask) != 0;
+  }
+  this->input_state_ = this->reg(reg::iostate, 0);
+  return (this->input_state_ & mask) != 0;
 }
 
 void Sc16isComponent::write_pin_val_(uint8_t pin, bool value) {
+    uint8_t mask = 1 << pin;
+  if (value) {
+    this->output_state_ |= mask;
+  } else {
+    this->output_state_ &= ~mask;
+  }
+  this->reg(reg::iostate, 0) = this->output_state_;
 }
 
 void Sc16isComponent::set_pin_direction_(uint8_t pin, gpio::Flags flags) {
+    uint8_t mask = 1 << pin;
+  if (flags & gpio::FLAG_OUTPUT) {
+    this->pin_config_ |= mask;   // Bit = 1 -> Output
+  } else {
+    this->pin_config_ &= ~mask;  // Bit = 0 -> Input
+  }
+  this->reg(reg::iodir, 0) = this->pin_config_;
+}
+
+void Sc16isGPIOPin::setup() {
+  this->pin_mode(this->flags_);
 }
 
 void Sc16isGPIOPin::setup() {
@@ -50,7 +77,7 @@ void Sc16isGPIOPin::setup() {
 
 
 size_t Sc16isGPIOPin::dump_summary(char *buffer, size_t len) const {
-  return 0;
+   return snprintf(buffer, len, "GPIO%u on %s", this->pin_, this->parent_->get_name());
 }
 
 
